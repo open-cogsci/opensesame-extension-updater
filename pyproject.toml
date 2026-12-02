@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "opensesame-extension-updater"
-version = "0.2.3"
+version = "0.3.0"
 description = "Checks for updates to extensions and plugins in OpenSesame"
 authors = ["Sebastiaan Mathôt <s.mathot@cogsci.nl>"]
 readme = "readme.md"
@@ -12,12 +12,15 @@ homepage = "https://osdoc.cogsci.nl"
 repository = "https://github.com/open-cogsci/opensesame-extension-updater"
 
 [tool.poetry.dependencies]
-python = ">= 3.7"
+python = ">= 3.10"
 opensesame-core = ">= 4.1.0a0"
+pip = "*"
+pyqt_code_editor = ">= 1.7.0"
 
 [tool.wheel2deb.dependencies]
-python = ">= 3.7"
+python = ">= 3.10"
 opensesame = ">= 3.99.99"
+pyqt-code-editor = ">= 1.7.0"
 
 [build-system]
 requires = ["poetry-core"]
