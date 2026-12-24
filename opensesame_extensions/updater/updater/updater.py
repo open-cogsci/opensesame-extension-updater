@@ -13,6 +13,8 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with OpenSesame.  If not, see <http://www.gnu.org/licenses/>.
 """
+from importlib import metadata
+
 from libopensesame.oslogging import oslogger
 from libqtopensesame.extensions import BaseExtension
 from libqtopensesame.misc.config import cfg
@@ -23,14 +25,36 @@ from qtpy.QtCore import Qt
 from qtpy.QtWidgets import QToolButton
 
 _ = translation_context('updater', category='extension')
-MAX_OPENSESAME_VERSION = '4.1.99'
-MAX_OPENSESAME_TEXT = _('''OpenSesame 4.1 has reached end of life and will no
-longer receive updates.
+OPENSESAME_CORE = 'opensesame-core'
+MANUAL_UPDATE_TEXT = _('''OpenSesame {latest_series} is available, but cannot be
+installed automatically from OpenSesame {current_series}.
 
-Please visit https://osdoc.cogsci.nl to download OpenSesame 4.1 or any later
-version.
+Automatic updates are only supported between patch releases in the same
+major.minor series. Please visit https://osdoc.cogsci.nl to download
+OpenSesame {latest_series} or any later version.
 ''')
 DELAY = 5000
+
+
+def _is_patch_update(current, latest):
+    """Returns whether `latest` is newer but in the same major/minor series.
+
+    Prereleases and postreleases within the same series are therefore also
+    considered patch-level updates. The epoch is compared to avoid treating
+    versions from different epochs as compatible.
+    """
+    current = Version(str(current))
+    latest = Version(str(latest))
+    return (
+        latest > current
+        and current.epoch == latest.epoch
+        and current.release[:2] == latest.release[:2]
+    )
+
+
+def _series(version):
+    """Returns the major.minor part of a version for display purposes."""
+    return '.'.join(str(part) for part in version.release[:2])
 
 
 class Updater(BaseExtension):
@@ -90,15 +114,21 @@ class Updater(BaseExtension):
             return
         oslogger.debug(f'{len(updates)} updates available')
         self._updates = updates
-        # If OpenSesame has been updated to a version outside of the current
-        # series, do not offer to update packages, but rather ask the user to
-        # manually update to the next series.
+        # Only offer patch updates for OpenSesame itself. If a new major or
+        # minor series is available, ask the user to update manually instead.
+        # The installed version comes from opensesame-core, rather than from
+        # a hard-coded maximum version.
         for info in updates:
-            if info.pkg.lower() not in ('opensesame', 'opensesame-core'):
+            # UpdateInfo package names are canonicalized by UpdateChecker.
+            if info.pkg != OPENSESAME_CORE:
                 continue
-            if Version(info.latest) > Version(MAX_OPENSESAME_VERSION):
-                self._update_script = MAX_OPENSESAME_TEXT
-                break
+            current = Version(metadata.version(OPENSESAME_CORE))
+            latest = Version(info.latest)
+            if latest <= current or _is_patch_update(current, latest):
+                continue
+            self._update_script = MANUAL_UPDATE_TEXT.format(
+                current_series=_series(current), latest_series=_series(latest))
+            break
         else:
             self._update_script = self._controller.update_script(prefix='!')
         self.extension_manager.fire(
